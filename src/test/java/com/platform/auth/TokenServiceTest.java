@@ -52,6 +52,8 @@ class TokenServiceTest {
         ReflectionTestUtils.setField(tokenService, "publicKeyPem", publicPem);
         ReflectionTestUtils.setField(tokenService, "accessTokenExpiryMinutes", 15);
         ReflectionTestUtils.setField(tokenService, "refreshTokenExpiryDays", 30);
+        // @PostConstruct doesn't fire in Mockito tests — initialise keys manually
+        ReflectionTestUtils.invokeMethod(tokenService, "initKeys");
 
         lenient().when(refreshTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }

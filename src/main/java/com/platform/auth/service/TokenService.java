@@ -9,6 +9,7 @@ import com.platform.common.exception.PlatformException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,15 @@ public class TokenService {
 
     @Value("${jwt.public-key}")
     private String publicKeyPem;
+
+    private PrivateKey privateKey;
+    private PublicKey publicKey;
+
+    @PostConstruct
+    void initKeys() {
+        this.privateKey = loadPrivateKey();
+        this.publicKey  = loadPublicKey();
+    }
 
     @Transactional
     public TokenPair issueTokenPair(User user, String deviceHint) {
@@ -120,13 +130,13 @@ public class TokenService {
                 .claim("status", user.getAccountStatus().name())
                 .issuedAt(now)
                 .expiration(expiry)
-                .signWith(loadPrivateKey(), Jwts.SIG.RS256)
+                .signWith(privateKey, Jwts.SIG.RS256)
                 .compact();
     }
 
     private Claims parseAccessToken(String token) {
         return Jwts.parser()
-                .verifyWith(loadPublicKey())
+                .verifyWith(publicKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

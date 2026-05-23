@@ -1,7 +1,6 @@
 package com.platform.auth.service;
 
 import com.platform.auth.dto.OAuthUserInfo;
-import com.platform.auth.dto.TokenPair;
 import com.platform.auth.entity.User;
 import com.platform.auth.repository.UserRepository;
 import com.platform.common.encryption.EncryptionService;
@@ -22,7 +21,6 @@ public class OAuthService {
 
     private final UserRepository userRepository;
     private final EncryptionService encryptionService;
-    private final TokenService tokenService;
     private final OtpService otpService;
 
     @Transactional
