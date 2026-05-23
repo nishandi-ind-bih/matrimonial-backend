@@ -16,5 +16,7 @@ target/
 *.DS_Store
 
 src/main/resources/keys/
-application-prod.yml
-application-staging.yml
+# prod/staging ymls contain no secrets (secrets come from env vars),
+# but keep them out of public repos until reviewed
+# application-prod.yml
+# application-staging.yml

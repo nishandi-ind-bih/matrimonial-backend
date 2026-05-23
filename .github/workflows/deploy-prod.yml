@@ -1,0 +1,91 @@
+name: Deploy — Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'ECR image tag (git SHA) to deploy'
+        required: true
+        type: string
+      confirm:
+        description: 'Type DEPLOY to confirm production deployment'
+        required: true
+        type: string
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: matrimonial-backend
+  ECS_CLUSTER: matrimonial-prod
+  ECS_SERVICE: matrimonial-backend-prod
+  CONTAINER_NAME: matrimonial-backend
+
+jobs:
+  guard:
+    name: Confirm production deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check confirmation word
+        if: ${{ github.event.inputs.confirm != 'DEPLOY' }}
+        run: |
+          echo "Confirmation word incorrect. Type DEPLOY to proceed."
+          exit 1
+
+  deploy-prod:
+    name: Deploy to production ECS
+    runs-on: ubuntu-latest
+    environment: production   # requires manual approval in GitHub Environments
+    needs: guard
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Download current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition matrimonial-backend-prod \
+            --query taskDefinition \
+            > task-def-prod.json
+
+      - name: Update image in task definition
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def-prod.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.event.inputs.image_tag }}
+
+      - name: Deploy to ECS production (rolling)
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Production health check
+        run: |
+          sleep 20
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            https://api.yourdomain.com/actuator/health)
+          if [ "$STATUS" != "200" ]; then
+            echo "Production health check failed — HTTP $STATUS"
+            exit 1
+          fi
+          echo "Production health check passed"
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "Production deploy failed for tag ${{ github.event.inputs.image_tag }}"
+          # Wire up Slack / PagerDuty here

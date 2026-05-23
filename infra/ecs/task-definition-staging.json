@@ -1,0 +1,61 @@
+{
+  "family": "matrimonial-backend-staging",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/matrimonial-ecs-execution-role",
+  "taskRoleArn":      "arn:aws:iam::ACCOUNT_ID:role/matrimonial-ecs-task-role",
+  "containerDefinitions": [
+    {
+      "name": "matrimonial-backend",
+      "image": "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/matrimonial-backend:IMAGE_TAG",
+      "essential": true,
+      "portMappings": [
+        { "containerPort": 8080, "protocol": "tcp" }
+      ],
+      "environment": [
+        { "name": "SPRING_PROFILES_ACTIVE", "value": "prod" },
+        { "name": "AWS_REGION",             "value": "ap-south-1" },
+        { "name": "DB_PORT",                "value": "5432" },
+        { "name": "DB_NAME",                "value": "matrimonial_staging" },
+        { "name": "REDIS_PORT",             "value": "6379" }
+      ],
+      "secrets": [
+        { "name": "DB_HOST",               "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/DB_HOST" },
+        { "name": "DB_USERNAME",           "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/DB_USERNAME" },
+        { "name": "DB_PASSWORD",           "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/DB_PASSWORD" },
+        { "name": "REDIS_HOST",            "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/REDIS_HOST" },
+        { "name": "REDIS_PASSWORD",        "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/REDIS_PASSWORD" },
+        { "name": "JWT_PRIVATE_KEY",       "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/JWT_PRIVATE_KEY" },
+        { "name": "JWT_PUBLIC_KEY",        "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/JWT_PUBLIC_KEY" },
+        { "name": "ENCRYPTION_MASTER_KEY", "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/ENCRYPTION_MASTER_KEY" },
+        { "name": "GOOGLE_CLIENT_ID",      "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/GOOGLE_CLIENT_ID" },
+        { "name": "GOOGLE_CLIENT_SECRET",  "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/GOOGLE_CLIENT_SECRET" },
+        { "name": "FACEBOOK_CLIENT_ID",    "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/FACEBOOK_CLIENT_ID" },
+        { "name": "FACEBOOK_CLIENT_SECRET","valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/FACEBOOK_CLIENT_SECRET" },
+        { "name": "TWILIO_ACCOUNT_SID",    "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/TWILIO_ACCOUNT_SID" },
+        { "name": "TWILIO_AUTH_TOKEN",     "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/TWILIO_AUTH_TOKEN" },
+        { "name": "TWILIO_FROM_NUMBER",    "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/TWILIO_FROM_NUMBER" },
+        { "name": "TWILIO_DLT_ENTITY_ID",  "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/TWILIO_DLT_ENTITY_ID" },
+        { "name": "S3_BUCKET_NAME",        "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/S3_BUCKET_NAME" },
+        { "name": "CORS_ALLOWED_ORIGINS",  "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:/matrimonial/staging/CORS_ALLOWED_ORIGINS" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group":         "/ecs/matrimonial-backend-staging",
+          "awslogs-region":        "ap-south-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      },
+      "healthCheck": {
+        "command":     ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"],
+        "interval":    30,
+        "timeout":     10,
+        "retries":     3,
+        "startPeriod": 60
+      }
+    }
+  ]
+}

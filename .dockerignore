@@ -1,0 +1,13 @@
+target/
+*.log
+*.pem
+.env
+.env.*
+.git/
+.idea/
+*.iml
+.vscode/
+README.md
+SETUP.md
+ARCHITECTURE.md
+DEPLOYMENT.md
