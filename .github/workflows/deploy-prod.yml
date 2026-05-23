@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'ECR image tag (git SHA) to deploy'
+        description: 'ECR image tag (git SHA from a passing CI run)'
         required: true
         type: string
       confirm:

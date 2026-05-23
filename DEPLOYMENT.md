@@ -5,10 +5,7 @@ Two deployment targets:
 | Target | Profile | Infrastructure |
 |---|---|---|
 | **Dev** | `dev` | Local Docker containers |
-| **Staging** | `prod` | AWS ECS Fargate (single task) |
 | **Production** | `prod` | AWS ECS Fargate (2 tasks, Multi-AZ RDS) |
-
-Both staging and prod use the same `prod` Spring profile. Environment differences are handled entirely through environment variables injected from AWS Secrets Manager.
 
 ---
 
@@ -116,66 +113,64 @@ aws ecr create-repository \
 
 #### 2. Secrets Manager — store all secrets
 
-Replace `<value>` with real values. Run once per environment (`prod` / `staging`).
+Replace `<value>` with real values.
 
 ```bash
-ENV=prod   # or staging
-
 # Database
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/DB_HOST     --secret-string "<rds-endpoint>"
+  --name /matrimonial/prod/DB_HOST     --secret-string "<rds-endpoint>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/DB_USERNAME --secret-string "<db-user>"
+  --name /matrimonial/prod/DB_USERNAME --secret-string "<db-user>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/DB_PASSWORD --secret-string "<db-password>"
+  --name /matrimonial/prod/DB_PASSWORD --secret-string "<db-password>"
 
 # Redis
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/REDIS_HOST     --secret-string "<elasticache-endpoint>"
+  --name /matrimonial/prod/REDIS_HOST     --secret-string "<elasticache-endpoint>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/REDIS_PASSWORD --secret-string "<redis-auth-token>"
+  --name /matrimonial/prod/REDIS_PASSWORD --secret-string "<redis-auth-token>"
 
 # JWT — generate a fresh key pair for prod
 openssl genrsa -out prod-private.pem 2048
 openssl rsa -in prod-private.pem -pubout -out prod-public.pem
 
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/JWT_PRIVATE_KEY \
+  --name /matrimonial/prod/JWT_PRIVATE_KEY \
   --secret-string "$(cat prod-private.pem)"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/JWT_PUBLIC_KEY \
+  --name /matrimonial/prod/JWT_PUBLIC_KEY \
   --secret-string "$(cat prod-public.pem)"
 
 # Encryption master key — 32 random bytes
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/ENCRYPTION_MASTER_KEY \
+  --name /matrimonial/prod/ENCRYPTION_MASTER_KEY \
   --secret-string "$(openssl rand -base64 32)"
 
 # OAuth2
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/GOOGLE_CLIENT_ID     --secret-string "<value>"
+  --name /matrimonial/prod/GOOGLE_CLIENT_ID     --secret-string "<value>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/GOOGLE_CLIENT_SECRET --secret-string "<value>"
+  --name /matrimonial/prod/GOOGLE_CLIENT_SECRET --secret-string "<value>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/FACEBOOK_CLIENT_ID     --secret-string "<value>"
+  --name /matrimonial/prod/FACEBOOK_CLIENT_ID     --secret-string "<value>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/FACEBOOK_CLIENT_SECRET --secret-string "<value>"
+  --name /matrimonial/prod/FACEBOOK_CLIENT_SECRET --secret-string "<value>"
 
 # Twilio
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/TWILIO_ACCOUNT_SID   --secret-string "<value>"
+  --name /matrimonial/prod/TWILIO_ACCOUNT_SID   --secret-string "<value>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/TWILIO_AUTH_TOKEN     --secret-string "<value>"
+  --name /matrimonial/prod/TWILIO_AUTH_TOKEN     --secret-string "<value>"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/TWILIO_FROM_NUMBER    --secret-string "+91XXXXXXXXXX"
+  --name /matrimonial/prod/TWILIO_FROM_NUMBER    --secret-string "+91XXXXXXXXXX"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/TWILIO_DLT_ENTITY_ID  --secret-string "<value>"
+  --name /matrimonial/prod/TWILIO_DLT_ENTITY_ID  --secret-string "<value>"
 
 # App config
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/S3_BUCKET_NAME       --secret-string "matrimonial-$ENV-photos"
+  --name /matrimonial/prod/S3_BUCKET_NAME       --secret-string "matrimonial-prod-photos"
 aws secretsmanager create-secret --region ap-south-1 \
-  --name /matrimonial/$ENV/CORS_ALLOWED_ORIGINS --secret-string "https://yourdomain.com"
+  --name /matrimonial/prod/CORS_ALLOWED_ORIGINS --secret-string "https://yourdomain.com"
 ```
 
 Delete the local PEM files after uploading:
@@ -314,13 +309,16 @@ aws s3api put-public-access-block \
 
 Create a CloudFront distribution with an Origin Access Control (OAC) pointing to this bucket via the AWS Console or CDK.
 
-#### 7. CloudWatch log groups
+#### 7. CloudWatch log group
 
 ```bash
-aws logs create-log-group --log-group-name /ecs/matrimonial-backend-prod    --region ap-south-1
-aws logs create-log-group --log-group-name /ecs/matrimonial-backend-staging --region ap-south-1
-aws logs put-retention-policy --log-group-name /ecs/matrimonial-backend-prod    --retention-in-days 90
-aws logs put-retention-policy --log-group-name /ecs/matrimonial-backend-staging --retention-in-days 14
+aws logs create-log-group \
+  --log-group-name /ecs/matrimonial-backend-prod \
+  --region ap-south-1
+
+aws logs put-retention-policy \
+  --log-group-name /ecs/matrimonial-backend-prod \
+  --retention-in-days 90
 ```
 
 #### 8. ECS cluster + service
@@ -358,38 +356,39 @@ Add these in your repository → Settings → Secrets and variables → Actions:
 |---|---|
 | `AWS_ACCESS_KEY_ID` | IAM user key for CI/CD (deploy permissions only) |
 | `AWS_SECRET_ACCESS_KEY` | IAM user secret |
-| `DEV_JWT_PRIVATE_KEY` | Private key for test runner |
-| `DEV_JWT_PUBLIC_KEY` | Public key for test runner |
+| `DEV_JWT_PRIVATE_KEY` | Private key for the CI test runner |
+| `DEV_JWT_PUBLIC_KEY` | Public key for the CI test runner |
 
-Also set up **GitHub Environments** (`staging`, `production`) and add a required reviewer to the `production` environment for the manual approval gate.
+Set up a **GitHub Environment** named `production` and add a required reviewer for the manual approval gate.
 
 ---
 
 ## Deployment Flow
 
-### Automatic: staging (every merge to `main`)
-
 ```
 Push to main
     │
-    ├─► CI workflow: tests pass
-    │
-    └─► deploy-staging workflow:
-          Build JAR → Docker image → push to ECR
-          Download current ECS task def
-          Update image tag
-          Deploy to ECS staging (waits for stability)
-          Smoke test /actuator/health
+    └─► CI workflow (ci.yml)
+          Tests pass
+              │
+              └─► Manual trigger: deploy-prod.yml
+                    Enter git SHA + type DEPLOY
+                    GitHub environment reviewer approves
+                        │
+                        └─► Build JAR → Docker image → push to ECR
+                            Download current ECS task def
+                            Update image tag
+                            Rolling deploy to ECS prod (waits for stability)
+                            Health check /actuator/health
 ```
 
-### Manual: production
+### Trigger production deploy
 
-1. Identify the git SHA of the staging-tested image from the staging deploy run
-2. Go to **Actions → Deploy — Production → Run workflow**
-3. Enter the git SHA as `image_tag`
-4. Type `DEPLOY` in the confirm field
-5. GitHub environment protection will ask a reviewer to approve
-6. After approval: ECS rolling deploy runs (2 tasks, 50% minimum healthy)
+1. Go to **Actions → Deploy — Production → Run workflow**
+2. Enter the git SHA from the passing CI run as `image_tag`
+3. Type `DEPLOY` in the confirm field
+4. A reviewer approves the `production` environment gate
+5. ECS rolling deploy runs (2 tasks, 50% minimum healthy)
 
 ```bash
 # Equivalent CLI trigger
@@ -402,16 +401,16 @@ gh workflow run deploy-prod.yml \
 
 ## Rollback
 
-### ECS rollback (fastest — previous task definition)
+### ECS rollback — fastest, reverts to previous task definition
 
 ```bash
-# List recent task definition revisions
+# List recent revisions
 aws ecs list-task-definitions \
   --family-prefix matrimonial-backend-prod \
   --sort DESC \
   --region ap-south-1
 
-# Update service to a previous revision
+# Point the service at the previous revision
 aws ecs update-service \
   --cluster matrimonial-prod \
   --service matrimonial-backend-prod \
@@ -419,14 +418,14 @@ aws ecs update-service \
   --region ap-south-1
 ```
 
-### Database rollback (Flyway)
+### Database rollback — Flyway forward-only
 
 Flyway only supports forward migrations at MVP. To undo a migration:
 
-1. Write a new `V{n+1}__rollback_description.sql` migration that reverses the change
-2. Deploy the new migration via normal deploy flow
+1. Write a new `V{n+1}__rollback_description.sql` that reverses the change
+2. Deploy it through the normal flow
 
-> Never delete or edit a migration file that has already been applied to any environment.
+> Never delete or edit a migration file that has already been applied.
 
 ---
 
@@ -443,7 +442,7 @@ Flyway only supports forward migrations at MVP. To undo a migration:
 ### Useful log queries (CloudWatch Logs Insights)
 
 ```
-# All ERROR logs in the last hour
+# All ERROR logs
 fields @timestamp, message
 | filter level = "ERROR"
 | sort @timestamp desc
@@ -459,10 +458,6 @@ fields @timestamp, message
 ### Health endpoint
 
 ```bash
-# Staging
-curl https://api-staging.yourdomain.com/actuator/health
-
-# Production
 curl https://api.yourdomain.com/actuator/health
 ```
 
@@ -474,7 +469,6 @@ curl https://api.yourdomain.com/actuator/health
 |---|---|---|
 | Log level | DEBUG | INFO |
 | Log format | Plain text | Structured JSON |
-| SQL logging | Off | Off |
 | Actuator | All endpoints, port 8080 | health/info/metrics only, port 8081 |
 | Datasource pool | 10 max | 20 max |
 | Redis TLS | Off | On |
