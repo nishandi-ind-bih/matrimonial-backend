@@ -1,0 +1,121 @@
+spring:
+  application:
+    name: matrimonial-backend
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/matrimonial
+    username: ${DB_USERNAME:matrimonial}
+    password: ${DB_PASSWORD:matrimonial}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: openid,profile,email
+            redirect-uri: "{baseUrl}/api/auth/oauth/callback/google"
+          facebook:
+            client-id: ${FACEBOOK_CLIENT_ID}
+            client-secret: ${FACEBOOK_CLIENT_SECRET}
+            scope: email,public_profile
+            redirect-uri: "{baseUrl}/api/auth/oauth/callback/facebook"
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+  compression:
+    enabled: true
+
+# JWT config
+jwt:
+  private-key: ${JWT_PRIVATE_KEY}
+  public-key: ${JWT_PUBLIC_KEY}
+  access-token-expiry-minutes: 15
+  refresh-token-expiry-days: 30
+
+# OTP config
+otp:
+  expiry-minutes: 10
+  length: 6
+
+# Encryption
+encryption:
+  master-key: ${ENCRYPTION_MASTER_KEY}
+
+# Twilio
+twilio:
+  account-sid: ${TWILIO_ACCOUNT_SID}
+  auth-token: ${TWILIO_AUTH_TOKEN}
+  from-number: ${TWILIO_FROM_NUMBER}
+  dlt-entity-id: ${TWILIO_DLT_ENTITY_ID}
+
+# AWS
+aws:
+  region: ap-south-1
+  s3:
+    bucket: ${S3_BUCKET_NAME}
+    presigned-url-expiry-minutes: 10
+
+# Rate limiting
+rate-limit:
+  otp-send:
+    capacity: 3
+    refill-minutes: 10
+  otp-verify:
+    capacity: 5
+  matchmaking-request:
+    capacity: 10
+    refill-hours: 24
+  search:
+    capacity: 60
+    refill-minutes: 1
+  chat:
+    capacity: 60
+    refill-minutes: 1
+
+# CORS
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+logging:
+  level:
+    com.platform: INFO
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

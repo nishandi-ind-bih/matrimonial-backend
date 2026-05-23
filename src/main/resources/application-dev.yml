@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/matrimonial
+    username: matrimonial
+    password: matrimonial
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: dev-google-client-id
+            client-secret: dev-google-client-secret
+          facebook:
+            client-id: dev-facebook-client-id
+            client-secret: dev-facebook-client-secret
+
+logging:
+  level:
+    com.platform: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+
+jwt:
+  # Generate with: openssl genrsa -out private.pem 2048 && openssl rsa -in private.pem -pubout -out public.pem
+  private-key: ${JWT_PRIVATE_KEY:classpath:keys/dev-private.pem}
+  public-key: ${JWT_PUBLIC_KEY:classpath:keys/dev-public.pem}
+
+encryption:
+  # 32-byte base64-encoded key for dev — NEVER use in prod
+  master-key: ${ENCRYPTION_MASTER_KEY:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGtleTA=}
+
+twilio:
+  account-sid: dev-account-sid
+  auth-token: dev-auth-token
+  from-number: "+919999999999"
+  dlt-entity-id: dev-dlt-id
+
+aws:
+  s3:
+    bucket: matrimonial-dev-photos
