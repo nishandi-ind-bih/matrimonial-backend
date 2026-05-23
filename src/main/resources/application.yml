@@ -92,6 +92,10 @@ aws:
     bucket: ${S3_BUCKET_NAME}
     presigned-url-expiry-minutes: 10
 
+# SES
+ses:
+  from-address: ${SES_FROM_ADDRESS:noreply@yourdomain.com}
+
 # Rate limiting
 rate-limit:
   otp-send:

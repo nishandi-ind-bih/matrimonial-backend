@@ -3,6 +3,7 @@ package com.platform.auth.service;
 import com.platform.auth.dto.TokenPair;
 import com.platform.auth.entity.User;
 import com.platform.auth.repository.UserRepository;
+import com.platform.common.aws.SesService;
 import com.platform.common.encryption.EncryptionService;
 import com.platform.common.exception.PlatformException;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ public class OtpService {
     private final EncryptionService encryptionService;
     private final TokenService tokenService;
     private final SmsService smsService;
+    private final SesService sesService;
 
     @Value("${otp.expiry-minutes:10}")
     private int otpExpiryMinutes;
@@ -44,7 +46,15 @@ public class OtpService {
         String otp = generateOtp();
         storeOtp(userId, otp);
         smsService.sendOtp(mobile, otp);
-        log.info("OTP sent for userId={}", userId);
+        log.info("SMS OTP sent for userId={}", userId);
+    }
+
+    /** Generates OTP, stores SHA-256 hash in Redis, sends via email (SES). */
+    public void sendEmailOtp(String email, UUID userId) {
+        String otp = generateOtp();
+        storeOtp(userId, otp);
+        sesService.sendOtpEmail(email, otp);
+        log.info("Email OTP sent for userId={}", userId);
     }
 
     /** Verifies OTP, activates user, issues token pair. */
