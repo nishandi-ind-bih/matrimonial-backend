@@ -40,8 +40,9 @@ Privacy-first matrimonial platform for people with specific health conditions an
 
 ```
 src/main/java/com/platform/
-├── config/          SecurityConfig, WebSocketConfig, RedisConfig
+├── config/          SecurityConfig, WebSocketConfig, WebConfig, RedisConfig
 ├── common/
+│   ├── aws/         S3Service (presigned PUT), SesService (email OTP)
 │   ├── encryption/  EncryptionService (AES-256-GCM)
 │   └── exception/   GlobalExceptionHandler, PlatformException
 ├── auth/
@@ -51,12 +52,28 @@ src/main/java/com/platform/
 │   ├── repository/  UserRepository, RefreshTokenRepository
 │   ├── security/    JwtAuthFilter, WebSocketAuthInterceptor
 │   └── dto/         TokenPair, OAuthUserInfo
-└── profile/
-    ├── entity/      Profile
-    └── repository/  ProfileRepository
+├── profile/
+│   ├── controller/  ProfileController
+│   ├── service/     ProfileService
+│   ├── entity/      Profile, UserCondition
+│   ├── repository/  ProfileRepository, UserConditionRepository
+│   └── dto/         ProfileRequest, ProfileResponse, PublicProfileResponse
+├── search/
+│   ├── controller/  SearchController
+│   ├── service/     ProfileSearchService
+│   ├── specification/ ProfileSpecification (JPA Criteria + PostGIS)
+│   └── dto/         SearchRequest, SearchResponse, SearchCursor
+└── matchmaking/
+    ├── controller/  MatchmakingController
+    ├── service/     MatchmakingService, PiiAccessService
+    ├── scheduler/   RequestExpiryScheduler
+    ├── entity/      MatchmakingRequest, Connection
+    ├── repository/  MatchmakingRequestRepository, ConnectionRepository
+    └── dto/         MatchmakingRequestResponse, ConnectionResponse, SendRequestDto
 src/main/resources/
 ├── application.yml
 ├── application-dev.yml
+├── application-prod.yml
 └── db/migration/
     └── V1__initial_schema.sql
 ```
@@ -111,9 +128,9 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 | Sprint | Theme | Status |
 |---|---|---|
 | 1 | Foundation & Auth | ✅ Done |
-| 2 | OTP + Profile Creation | — |
-| 3 | Search & Discover | — |
-| 4 | Matchmaking Core | — |
+| 2 | OTP + Profile Creation | ✅ Done |
+| 3 | Search & Discover | ✅ Done |
+| 4 | Matchmaking Core | ✅ Done |
 | 5 | Real-time Chat | — |
 | 6 | Notifications + Privacy | — |
 | 7 | Security Hardening | — |

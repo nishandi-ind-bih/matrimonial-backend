@@ -170,6 +170,8 @@ aws secretsmanager create-secret --region ap-south-1 \
 aws secretsmanager create-secret --region ap-south-1 \
   --name /matrimonial/prod/S3_BUCKET_NAME       --secret-string "matrimonial-prod-photos"
 aws secretsmanager create-secret --region ap-south-1 \
+  --name /matrimonial/prod/SES_FROM_ADDRESS     --secret-string "noreply@yourdomain.com"
+aws secretsmanager create-secret --region ap-south-1 \
   --name /matrimonial/prod/CORS_ALLOWED_ORIGINS --secret-string "https://yourdomain.com"
 ```
 

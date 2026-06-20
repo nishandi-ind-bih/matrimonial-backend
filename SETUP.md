@@ -101,6 +101,7 @@ TWILIO_DLT_ENTITY_ID=your-dlt-entity-id
 AWS_ACCESS_KEY_ID=your-access-key
 AWS_SECRET_ACCESS_KEY=your-secret-key
 S3_BUCKET_NAME=matrimonial-dev-photos
+SES_FROM_ADDRESS=noreply@yourdomain.com
 
 # CORS
 CORS_ALLOWED_ORIGINS=http://localhost:5173

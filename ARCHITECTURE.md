@@ -221,9 +221,13 @@ com.platform
 ├── config/
 │   ├── SecurityConfig          OAuth2, JWT filter, CORS, HSTS, CSP
 │   ├── WebSocketConfig         STOMP endpoint, JWT ChannelInterceptor
+│   ├── WebConfig               AuthenticationPrincipalArgumentResolver
 │   └── RedisConfig             StringRedisTemplate bean
 │
 ├── common/
+│   ├── aws/
+│   │   ├── S3Service           presigned PUT URL generation, old object cleanup
+│   │   └── SesService          AWS SES email OTP delivery
 │   ├── encryption/
 │   │   ├── EncryptionService   AES-256-GCM encrypt/decrypt, connection key generation
 │   │   └── EncryptionException
@@ -239,9 +243,9 @@ com.platform
 │   ├── service/
 │   │   ├── OAuthService        user create/fetch, trigger OTP
 │   │   ├── OtpService          generate, store hash, verify, activate account
-│   │   ├── TokenService        JWT issuance, refresh rotation, revocation
+│   │   ├── TokenService        JWT issuance (RS256), refresh rotation, revocation
 │   │   ├── SmsService          Twilio SMS wrapper
-│   │   └── RateLimitService    Bucket4j rate buckets
+│   │   └── RateLimitService    Bucket4j per-key buckets (ConcurrentHashMap)
 │   ├── entity/   User, RefreshToken
 │   ├── repository/ UserRepository, RefreshTokenRepository
 │   ├── security/
@@ -249,12 +253,61 @@ com.platform
 │   │   └── WebSocketAuthInterceptor STOMP CONNECT auth
 │   └── dto/  TokenPair, OAuthUserInfo
 │
-└── profile/
-    ├── entity/      Profile (Sprint 2 will add UserCondition)
-    └── repository/  ProfileRepository (JpaSpecificationExecutor for search)
+├── profile/
+│   ├── controller/ ProfileController
+│   │   ├── GET/PUT  /api/profile/me
+│   │   ├── GET      /api/profile/{targetUserId}   (public view, no PII)
+│   │   ├── POST     /api/profile/photo            (presigned S3 PUT URL)
+│   │   ├── POST     /api/profile/photo/confirm    (confirm S3 upload)
+│   │   └── PUT      /api/profile/privacy          (toggle private_data_visible)
+│   ├── service/
+│   │   └── ProfileService  createOrUpdate (completeness gate), getPublicProfile,
+│   │                       generatePhotoUploadUrl, confirmPhotoUpload, saveConditions
+│   ├── entity/
+│   │   ├── Profile         completeness: displayName+dob+gender+city+state required
+│   │   └── UserCondition   hiv_positive | disability | other; delete-then-insert pattern
+│   └── repository/ ProfileRepository (JpaSpecificationExecutor), UserConditionRepository
+│
+├── search/
+│   ├── controller/ SearchController
+│   │   └── GET /api/search/profiles  (cursor-paginated, auth required)
+│   ├── service/
+│   │   └── ProfileSearchService  fetches pageSize+1 for hasMore, batch-loads conditions,
+│   │                             haversine display distance, excludes own profile
+│   ├── specification/
+│   │   └── ProfileSpecification  JPA Criteria API + PostGIS ST_DWithin for radius,
+│   │                             age→DOB range, keyset cursor predicate
+│   └── dto/
+│       ├── SearchRequest   gender, religion, caste, minAge/maxAge, radiusKm, lat/lon
+│       ├── SearchResponse  results + nextCursor + hasMore
+│       └── SearchCursor    base64 URL-safe opaque cursor: profileId|createdAt
+│
+└── matchmaking/
+    ├── controller/ MatchmakingController
+    │   ├── POST   /api/matchmaking/request
+    │   ├── GET    /api/matchmaking/inbox     (pending received, paginated)
+    │   ├── GET    /api/matchmaking/sent      (sent excluding withdrawn, paginated)
+    │   ├── PATCH  /api/matchmaking/{id}/accept
+    │   ├── PATCH  /api/matchmaking/{id}/reject
+    │   ├── DELETE /api/matchmaking/{id}      (withdraw)
+    │   └── GET    /api/matchmaking/connections
+    ├── service/
+    │   ├── MatchmakingService   sendRequest (snapshot + encrypted PII), accept/reject/withdraw,
+    │   │                        createConnection (canonical UUID ordering), inbox/sent/connections
+    │   └── PiiAccessService     conditional decrypt gate: accepted + receiver.verified
+    │                            + sender.privateDataVisible → returns PiiData or null
+    ├── scheduler/
+    │   └── RequestExpiryScheduler  @Scheduled PT1H bulk UPDATE pending→expired
+    ├── entity/
+    │   ├── MatchmakingRequest  JSONB snapshotData, BYTEA encryptedPiiSnapshot, isExpired()
+    │   └── Connection          canonical userA<userB, otherUser(myId) helper
+    └── repository/
+        ├── MatchmakingRequestRepository  expirePendingRequests (@Modifying bulk UPDATE),
+        │                                 existsBySenderIdAndReceiverIdAndStatusIn, inbox/sent pages
+        └── ConnectionRepository          findActiveConnectionsForUser, findBetweenUsers
 ```
 
-Sprints 2–8 will add: `matchmaking/`, `chat/`, `search/`, `notification/`, `admin/` packages.
+Sprints 5–8 will add: `chat/`, `notification/`, `admin/` packages.
 
 ---
 
@@ -290,29 +343,28 @@ GET /api/notifications/stream   (long-lived HTTP connection)
 
 ## Infrastructure
 
-| Component | Dev | Staging | Prod |
-|---|---|---|---|
-| App | `./mvnw spring-boot:run` | ECS Fargate (1 task) | ECS Fargate (2 tasks, zero-downtime) |
-| Database | Docker PostGIS | RDS PostgreSQL 16 | RDS PostgreSQL 16 Multi-AZ |
-| Cache | Docker Redis | ElastiCache Redis | ElastiCache Redis |
-| Storage | Local / S3 | S3 | S3 + CloudFront |
-| SMS | Twilio test creds | Twilio + DLT | Twilio + DLT |
-| Secrets | `.env` file | AWS Secrets Manager | AWS Secrets Manager |
+| Component | Dev | Prod |
+|---|---|---|
+| App | `./mvnw spring-boot:run` | ECS Fargate (2 tasks, zero-downtime) |
+| Database | Docker PostGIS | RDS PostgreSQL 16 Multi-AZ |
+| Cache | Docker Redis | ElastiCache Redis |
+| Storage | S3 (presigned upload) | S3 + CloudFront |
+| SMS | Twilio test creds | Twilio + DLT |
+| Secrets | `.env` file | AWS Secrets Manager |
 
 ### CI/CD (GitHub Actions)
 
 ```
-PR pushed
-  └─► test job: ./mvnw test
+PR pushed / merge to main
+  └─► ci.yml: ./mvnw test (Postgres + Redis service containers)
+              OWASP dependency-check (on main only)
 
-Merge to main
-  └─► build: Docker image → ECR
-  └─► deploy staging: ECS update
-  └─► smoke tests
-
-Production deploy (manual approval gate)
-  └─► ECS update (rolling, 2 tasks)
-  └─► Slack notification
+Production deploy (manual trigger, approval gate)
+  └─► deploy-prod.yml: enter git SHA + type DEPLOY
+      GitHub Environment "production" reviewer approves
+      Build JAR → Docker image → push to ECR
+      ECS rolling deploy (2 tasks, 50% min healthy)
+      Health check /actuator/health
 ```
 
 ---
